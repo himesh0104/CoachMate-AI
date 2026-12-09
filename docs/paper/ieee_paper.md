@@ -1,0 +1,15 @@
+# CoachMate AI: A Guardrailed Socratic Chess Tutoring, Longitudinal Behavioral Weakness Profiling, and Hybrid OTB Board Digitization Platform
+
+**Authors:** Shreya Joshi (Leader), Himesh Kolcharlwar, Pradnya Dokh, Pranita Chavan, Prof. Krupa P  
+**Affiliation:** Department of Computer Engineering, Padmabhooshan Vasantdada Patil Institute of Technology (PVPIT), Savitribai Phule Pune University, Bavdhan, Pune 411021, India  
+
+---
+
+## Abstract
+Although modern neural-network chess engines such as Stockfish NNUE exceed 3500 Elo on consumer hardware, amateur and club players routinely plateau below 1400 Elo due to an *Evaluation Paradox*: raw centipawn scores (`+2.45` or `-1.80`) lack pedagogical scaffolding, commercial review tools spoil answers via static one-line templates, and single-game accuracy summaries ignore longitudinal behavioral dynamics such as time-pressure collapses and tilt cascades. To bridge this gap, we present **CoachMate AI**, an end-to-end, full-stack cognitive chess coaching platform integrating four tightly coupled subsystems: (1) a pooled single-pass Stockfish MultiPV engine combined with deterministic `python-chess` bitboard motif and king-safety detectors; (2) a six-axis *Cognitive Chess DNA* and behavioral profiler incorporating Lichess-calibrated winning probabilities, `[%clk]` time-trouble ratios, Tilt Cascade conditional probabilities, ECO opening collapse tracking, and Scikit-Learn K-Means anomaly clustering; (3) a stateful, anti-spoiler *Board-in-Loop Socratic Tutor* supporting Gemini, OpenAI, Anthropic Claude, local Ollama (LLaMA-3), and a zero-key deterministic fallback, enabling learners to test candidate moves against live Stockfish refutation lines before unlocking *Shadow Replay* sparring and MultiPV-verified SM-2 spaced-repetition drills; and (4) a hybrid OpenCV perspective-warping over-the-board (OTB) scanner paired with a one-click FEN verifier. Live system benchmarks demonstrate an **8.85× speedup** over naive per-move subprocess spawning (`1.641 s` vs. `14.531 s` for 16-ply MultiPV=3 analysis), **389.1 ms** live Socratic candidate refutation latency, **100.0%** motif detector precision across curated test cases (`1.816 ms/position`), and **37.67 ms** average OpenCV board-warping latency, alongside `15/15` passing automated integration tests and a clean Next.js 16 production build across 21 routes.
+
+**Index Terms:** Cognitive Tutoring Systems, Socratic LLM Guardrails, Chess Engine Analytics, Behavioral Weakness Profiling, Computer Vision, Spaced Repetition, Full-Stack AI Systems.
+
+---
+
+The complete IEEE two-column publication manuscript—including the 3-layer TikZ architecture diagram, Competitive Matrix (Table I), Complete Product Module Inventory (Table II), Mathematical Equations (Win-Probability, Accuracy, 6-Axis DNA, Tilt Cascade, Clock Ratio, K-Means, SM-2), Pseudocode Algorithms 1 & 2, Measured Benchmarks (Table III), Threats to Validity, Fair-Play Compliance, and 10 IEEE References—is ready in [ieee_paper.tex](file:///c:/Users/himes/Desktop/chess/docs/paper/ieee_paper.tex).

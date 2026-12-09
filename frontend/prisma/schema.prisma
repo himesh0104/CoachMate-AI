@@ -1,0 +1,251 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String?
+  email          String?   @unique
+  emailVerified  DateTime?
+  passwordHash   String?
+  image          String?
+  rating         Int       @default(1200)
+  goalRating     Int?      
+  role           String    @default("player") // player | coach | admin
+  theme          String    @default("dark")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  
+  // Backend columns
+  display_name   String?
+  tier           String    @default("free")
+  last_login     DateTime?
+
+  accounts       Account[]
+  sessions       Session[]
+  games          Game[]
+  puzzleAttempts PuzzleAttempt[]
+  subscriptions  Subscription[]
+  asCoach        CoachSession[] @relation("CoachSessions")
+  asParticipant  SessionParticipant[]
+  
+  // New Relations
+  profile        PlayerProfile?
+  coachNotesGiven CoachNote[] @relation("CoachNotesGiven")
+  coachNotesReceived CoachNote[] @relation("CoachNotesReceived")
+  students       CoachStudentLink[] @relation("CoachStudents")
+  coaches        CoachStudentLink[] @relation("StudentCoaches")
+  assignmentsGiven Assignment[] @relation("CoachAssignments")
+  assignmentsReceived Assignment[] @relation("StudentAssignments")
+  conceptMastery ConceptMastery[]
+}
+
+model PlayerProfile {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  experienceLevel  String?
+  goals            String?  // JSON array of strings
+  preferredDuration Int?
+  connectedAccounts String? // JSON 
+  
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?
+  access_token       String?
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  @@unique([identifier, token])
+}
+
+model Game {
+  id          String   @id @default(cuid())
+  userId      String
+  pgn         String
+  source      String   @default("manual") // manual | lichess | chesscom
+  accuracy    Float?
+  opening     String?
+  themesJson  String?  // JSON string
+  createdAt   DateTime @default(now())
+  
+  // Backend columns
+  external_game_id String?
+  white_player     String?
+  black_player     String?
+  white_rating     Int?
+  black_rating     Int?
+  result           String?
+  date_played      DateTime?
+  time_control     String?
+  opening_code     String?
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analyses    MoveAnalysis[]
+}
+
+model MoveAnalysis {
+  id             String   @id @default(cuid())
+  gameId         String
+  ply            Int
+  san            String
+  evalCp         Int?
+  evalMate       Int?
+  bestMove       String?
+  classification String?  // blunder, mistake, inaccuracy, excellent, brilliant, etc.
+  tag            String?
+  comment        String?
+  
+  game           Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+}
+
+model MasterGame {
+  id          String   @id @default(cuid())
+  players     String
+  event       String?
+  year        Int?
+  pgn         String
+  themes      String?  // JSON array
+  annotations String?
+}
+
+model Puzzle {
+  id               String   @id @default(cuid())
+  fen              String
+  solutionMoves    String   // comma-separated
+  theme            String   // JSON array of strings
+  mateIn           Int?
+  difficulty       Int      @default(1500)
+  sourceMistakeId  String?  // Optionally link to the specific MoveAnalysis mistake
+  
+  attempts         PuzzleAttempt[]
+}
+
+model PuzzleAttempt {
+  id           String   @id @default(cuid())
+  userId       String
+  puzzleId     String
+  correct      Boolean
+  timeTakenMs  Int
+  createdAt    DateTime @default(now())
+  
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  puzzle       Puzzle   @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
+}
+
+model ConceptMastery {
+  id             String   @id @default(cuid())
+  userId         String
+  concept        String
+  attempts       Int      @default(0)
+  accuracy       Float    @default(0.0)
+  lastAttemptedAt DateTime?
+  nextReviewAt   DateTime?
+  
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([userId, concept])
+}
+
+model CoachStudentLink {
+  id        String   @id @default(cuid())
+  coachId   String
+  studentId String
+  status    String   @default("pending") // pending | active | archived
+  
+  coach     User     @relation("CoachStudents", fields: [coachId], references: [id], onDelete: Cascade)
+  student   User     @relation("StudentCoaches", fields: [studentId], references: [id], onDelete: Cascade)
+  
+  @@unique([coachId, studentId])
+}
+
+model Assignment {
+  id           String   @id @default(cuid())
+  coachId      String
+  studentId    String
+  type         String   // game | puzzle | lesson | training_plan
+  refId        String?  // ID of the game/puzzle/lesson
+  instructions String?
+  dueDate      DateTime?
+  status       String   @default("assigned") // assigned | completed
+  createdAt    DateTime @default(now())
+  
+  coach        User     @relation("CoachAssignments", fields: [coachId], references: [id], onDelete: Cascade)
+  student      User     @relation("StudentAssignments", fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model CoachNote {
+  id        String   @id @default(cuid())
+  coachId   String
+  studentId String
+  body      String
+  createdAt DateTime @default(now())
+  
+  coach     User     @relation("CoachNotesGiven", fields: [coachId], references: [id], onDelete: Cascade)
+  student   User     @relation("CoachNotesReceived", fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model CoachSession {
+  id             String   @id @default(cuid())
+  coachId        String
+  scheduledAt    DateTime
+  status         String   @default("scheduled") // scheduled, in-progress, completed
+  recordingUrl   String?
+  reportJson     String?  // JSON string
+  
+  coach          User     @relation("CoachSessions", fields: [coachId], references: [id], onDelete: Cascade)
+  participants   SessionParticipant[]
+}
+
+model SessionParticipant {
+  id             String   @id @default(cuid())
+  sessionId      String
+  userId         String
+  role           String   @default("student")
+  
+  session        CoachSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Subscription {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  stripeCustomerId     String?   @unique
+  stripeSubscriptionId String?   @unique
+  plan                 String    @default("free") // free | pro | coach | team
+  status               String    @default("active") // active | canceled | past_due
+  currentPeriodEnd     DateTime?
+  
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

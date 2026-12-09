@@ -1,0 +1,53 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environments & caches
+.venv/
+venv/
+**/venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Node.js & Next.js
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.vercel
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# Stockfish binaries
+*.exe
+stockfish/
+backend/stockfish_dir/
+
+# Presentations & Office temp files
+*.pptx
+~$*
+
+# AI agent configuration folders
+.agents/
+.claude/
+.cursor/
+.devin/
+
+# OS & misc
+.DS_Store
+Thumbs.db
+*.pem
