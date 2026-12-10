@@ -37,8 +37,18 @@ yarn-error.log*
 stockfish/
 backend/stockfish_dir/
 
-# Presentations & Office temp files
+# Personal academic reports, papers, presentations & Office temp files
+docs/paper/
+docs/report/
+backend/scripts/generate_pptx.py
 *.pptx
+*.pdf
+*.docx
+*.aux
+*.bbl
+*.blg
+*.toc
+*.synctex.gz
 ~$*
 
 # AI agent configuration folders
