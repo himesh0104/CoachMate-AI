@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 import chess
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
@@ -104,7 +105,7 @@ def get_review_puzzle(db: Session = Depends(get_db), current_user: User = Depend
             return _serialize_puzzle(puzzle, is_review=True)
 
     # Prioritize user's own generated mistake puzzles first
-    attempted_ids = db.query(PuzzleAttempt.puzzle_id).filter(PuzzleAttempt.user_id == current_user.id).subquery()
+    attempted_ids = select(PuzzleAttempt.puzzle_id).where(PuzzleAttempt.user_id == current_user.id)
     own_mistake_puzzle = (
         db.query(Puzzle)
         .filter(Puzzle.owner_user_id == current_user.id, Puzzle.id.notin_(attempted_ids))

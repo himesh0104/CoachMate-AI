@@ -1,9 +1,11 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.api import auth, chess, coach, learning, payments, profile, puzzles, socratic, vision, ws
-from app.core.database import Base, engine
+from app.core.database import Base, engine, get_db
 import app.models  # noqa: F401
 
 
@@ -41,5 +43,6 @@ app.include_router(payments.router, prefix="/api/payments", tags=["payments"])
 
 
 @app.get("/health")
-def health_check():
-    return {"status": "ok"}
+def health_check(db: Session = Depends(get_db)):
+    db.execute(text("SELECT 1"))
+    return {"status": "ok", "database": "connected"}

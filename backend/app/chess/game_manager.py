@@ -65,4 +65,21 @@ class GameManager:
     def get_game(self, game_id: str) -> Optional[LiveGame]:
         return self.active_games.get(game_id)
 
+    async def handle_disconnect(self, user_id: str, websocket: WebSocket):
+        self.matchmaking_queue = [
+            q for q in self.matchmaking_queue
+            if q["user_id"] != user_id and q["websocket"] is not websocket
+        ]
+        for gid, game in list(self.active_games.items()):
+            if websocket in game.connections:
+                game.connections.remove(websocket)
+                if game.status == "active":
+                    game.status = "aborted"
+                    await game.broadcast({
+                        "type": "error",
+                        "message": "Opponent disconnected.",
+                    })
+                if not game.connections:
+                    self.active_games.pop(gid, None)
+
 game_manager = GameManager()

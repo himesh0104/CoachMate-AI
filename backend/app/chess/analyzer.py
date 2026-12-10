@@ -18,25 +18,27 @@ logger = logging.getLogger(__name__)
 
 
 class AnalysisProgressBus:
-    """In-memory pub/sub for streaming real-time Stockfish game analysis progress over SSE."""
+    """Thread-safe in-memory pub/sub for streaming real-time Stockfish game analysis progress over SSE."""
 
     def __init__(self):
-        self._subscribers: Dict[str, List[asyncio.Queue]] = {}
+        self._subscribers: Dict[str, List[tuple[asyncio.AbstractEventLoop, asyncio.Queue]]] = {}
 
     def subscribe(self, game_id: str) -> asyncio.Queue:
+        loop = asyncio.get_running_loop()
         q: asyncio.Queue = asyncio.Queue()
-        self._subscribers.setdefault(game_id, []).append(q)
+        self._subscribers.setdefault(game_id, []).append((loop, q))
         return q
 
     def unsubscribe(self, game_id: str, q: asyncio.Queue):
         subs = self._subscribers.get(game_id, [])
-        if q in subs:
-            subs.remove(q)
+        self._subscribers[game_id] = [(lp, sub_q) for lp, sub_q in subs if sub_q is not q]
 
     def publish(self, game_id: str, event: Dict[str, Any]):
-        for q in list(self._subscribers.get(game_id, [])):
+        for loop, q in list(self._subscribers.get(game_id, [])):
             try:
-                q.put_nowait(event)
+                if loop.is_closed():
+                    continue
+                loop.call_soon_threadsafe(q.put_nowait, event)
             except Exception:
                 pass
 

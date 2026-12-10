@@ -122,18 +122,26 @@ def import_game(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    try:
-        games = chess_engine.parse_pgn(request.pgn)
-        if not games:
-            raise HTTPException(status_code=400, detail="No valid games found in PGN")
+    clean_pgn = (request.pgn or "").strip()
+    if not clean_pgn:
+        raise HTTPException(status_code=400, detail="PGN cannot be empty")
 
+    try:
+        games = chess_engine.parse_pgn(clean_pgn)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid PGN format: {exc}")
+
+    if not games:
+        raise HTTPException(status_code=400, detail="No valid chess moves found in PGN")
+
+    try:
         parsed_game = games[0]
         headers = parsed_game["headers"]
 
         db_game = Game(
             owner_id=current_user.id,
             source=request.source,
-            pgn=request.pgn,
+            pgn=clean_pgn,
             white_player=headers.get("White"),
             black_player=headers.get("Black"),
             result=headers.get("Result"),
@@ -151,11 +159,49 @@ def import_game(
 
         background_tasks.add_task(analyze_game_background, None, db_game.id)
         return {"message": "Game imported and analysis started", "game_id": db_game.id}
-    except HTTPException:
-        raise
     except Exception as exc:
         db.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to save game: {exc}")
+
+
+class PlayAiMoveRequest(BaseModel):
+    fen: str
+    skill_level: int = 10
+
+
+@router.post("/play-ai-move")
+def play_ai_move(
+    payload: PlayAiMoveRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Return Stockfish's reply move for solo sparring in /play."""
+    try:
+        depth = max(2, min(16, 2 + (payload.skill_level // 2)))
+        res = chess_engine.analyze_multipv(payload.fen, depth=depth, multipv=1)
+        return {
+            "best_move": res.get("best_move"),
+            "best_move_san": res.get("best_move_san"),
+            "evaluation_cp": res.get("evaluation_cp"),
+            "mate_score": res.get("mate_score"),
+        }
+    except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Engine move failed: {exc}")
+
+
+@router.delete("/{game_id}")
+def delete_game(
+    game_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    game = db.query(Game).filter(Game.id == game_id, Game.owner_id == current_user.id).first()
+    if not game:
+        raise HTTPException(status_code=404, detail="Game not found")
+    db.delete(game)
+    db.commit()
+    return {"message": "Game deleted"}
 
 
 @router.get("/{game_id}/stream")
@@ -294,6 +340,7 @@ async def import_lichess_games(
         raise HTTPException(status_code=400, detail=str(exc))
 
     imported_ids: List[str] = []
+    existing_ids: List[str] = []
     for gdata in games_data:
         pgn = gdata.get("pgn", "")
         if not pgn:
@@ -302,6 +349,7 @@ async def import_lichess_games(
         if ext_id:
             exists = db.query(Game).filter(Game.owner_id == current_user.id, Game.external_game_id == ext_id).first()
             if exists:
+                existing_ids.append(exists.id)
                 continue
 
         white = gdata.get("players", {}).get("white", {}).get("user", {}).get("name", "White")
@@ -334,9 +382,14 @@ async def import_lichess_games(
         imported_ids.append(game.id)
 
     return {
-        "message": f"Imported {len(imported_ids)} new Lichess game(s) and queued Stockfish analysis.",
+        "message": (
+            f"Imported {len(imported_ids)} new Lichess game(s) and queued Stockfish analysis."
+            if imported_ids
+            else f"Found {len(existing_ids)} recent Lichess game(s) already in your library."
+        ),
         "imported": len(imported_ids),
         "game_ids": imported_ids,
+        "existing_game_ids": existing_ids,
     }
 
 
@@ -356,6 +409,7 @@ async def import_chesscom_games(
         raise HTTPException(status_code=400, detail=str(exc))
 
     imported_ids: List[str] = []
+    existing_ids: List[str] = []
     for gdata in games_data:
         pgn = gdata.get("pgn", "")
         if not pgn:
@@ -363,6 +417,7 @@ async def import_chesscom_games(
         ext_id = f"chesscom:{gdata.get('uuid') or gdata.get('url')}"
         exists = db.query(Game).filter(Game.owner_id == current_user.id, Game.external_game_id == ext_id).first()
         if exists:
+            existing_ids.append(exists.id)
             continue
 
         parsed = chess_engine.parse_pgn(pgn)
@@ -392,7 +447,12 @@ async def import_chesscom_games(
         imported_ids.append(game.id)
 
     return {
-        "message": f"Imported {len(imported_ids)} new Chess.com game(s) and queued Stockfish analysis.",
+        "message": (
+            f"Imported {len(imported_ids)} new Chess.com game(s) and queued Stockfish analysis."
+            if imported_ids
+            else f"Found {len(existing_ids)} recent Chess.com game(s) already in your library."
+        ),
         "imported": len(imported_ids),
         "game_ids": imported_ids,
+        "existing_game_ids": existing_ids,
     }

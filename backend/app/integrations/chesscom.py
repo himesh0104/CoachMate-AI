@@ -18,12 +18,14 @@ class ChessComIntegration:
 
         headers = {"User-Agent": "CoachMateAI/1.0 (https://github.com/coachmate-ai)"}
         try:
-            async with httpx.AsyncClient() as client:
+            async with httpx.AsyncClient(follow_redirects=True) as client:
                 arch_res = await client.get(
                     f"{self.base_url}/player/{clean_user}/games/archives",
                     headers=headers,
                     timeout=15.0,
                 )
+                if arch_res.status_code == 404:
+                    raise ValueError(f"Chess.com user '{clean_user}' was not found.")
                 arch_res.raise_for_status()
                 archives = arch_res.json().get("archives", [])
                 if not archives:
@@ -41,6 +43,8 @@ class ChessComIntegration:
                             if len(collected) >= max_games:
                                 return collected
                 return collected
+        except ValueError:
+            raise
         except Exception as exc:
             logger.error(f"Error fetching Chess.com games for {clean_user}: {exc}")
             raise ValueError(f"Could not fetch Chess.com games for '{clean_user}': {exc}")

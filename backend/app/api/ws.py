@@ -62,5 +62,6 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
                         await websocket.send_json({"type": "error", "message": "Invalid move"})
 
     except WebSocketDisconnect:
-        # Handle disconnect (resign or abort)
-        pass
+        await game_manager.handle_disconnect(user_id, websocket)
+    except Exception:
+        await game_manager.handle_disconnect(user_id, websocket)
