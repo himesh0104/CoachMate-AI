@@ -1,6 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
-title CoachMate AI Launcher
+title CoachMate AI Launcher (Supabase)
 
 echo ============================================================
 echo   CoachMate AI - Cognitive Chess Tutor ^& Weakness Profiler
@@ -25,22 +25,27 @@ if not exist "%FRONTEND_DIR%\node_modules" (
     popd
 )
 
-echo [1/4] Checking database connectivity...
+echo [1/4] Verifying Supabase PostgreSQL connection...
 pushd "%BACKEND_DIR%"
-"%BACKEND_DIR%\venv\Scripts\python.exe" -c "import os; from dotenv import load_dotenv; load_dotenv('.env'); import psycopg2; conn = psycopg2.connect(os.environ['DATABASE_URL'], connect_timeout=3); conn.close()" >nul 2>&1
+"%BACKEND_DIR%\venv\Scripts\python.exe" -c "from sqlalchemy import text; from app.core.database import engine; conn = engine.connect(); conn.execute(text('SELECT 1')); conn.close(); print('[OK] Connected to Supabase PostgreSQL.')"
 if errorlevel 1 (
-    echo [WARN] Configured PostgreSQL/Supabase URL is unreachable.
-    echo [INFO] Switching to local SQLite fallback: sqlite:///./sql_app.db
-    set "DATABASE_URL=sqlite:///./sql_app.db"
-    set "DIRECT_URL=sqlite:///./sql_app.db"
-) else (
-    echo [OK] PostgreSQL database connected.
+    echo [ERROR] Could not connect to Supabase PostgreSQL configured in backend\.env.
+    echo Please verify DATABASE_URL / DIRECT_URL in backend\.env and your network connection.
+    popd
+    pause
+    exit /b 1
 )
 
-echo [2/4] Initializing database tables and seeding sample puzzles...
-"%BACKEND_DIR%\venv\Scripts\python.exe" -c "from app.core.database import Base, engine; import app.models; Base.metadata.create_all(bind=engine); print('Tables ready.')"
+echo [2/4] Applying Alembic migrations and verifying puzzles...
+"%BACKEND_DIR%\venv\Scripts\python.exe" -m alembic upgrade head
+if errorlevel 1 (
+    echo [ERROR] Alembic migration failed against Supabase.
+    popd
+    pause
+    exit /b 1
+)
 if exist "%BACKEND_DIR%\scripts\seed_puzzles.py" (
-    "%BACKEND_DIR%\venv\Scripts\python.exe" "%BACKEND_DIR%\scripts\seed_puzzles.py" >nul 2>&1
+    "%BACKEND_DIR%\venv\Scripts\python.exe" "%BACKEND_DIR%\scripts\seed_puzzles.py"
 )
 popd
 
@@ -56,7 +61,7 @@ timeout /t 5 /nobreak >nul
 start "" "http://localhost:3000"
 
 echo.
-echo CoachMate AI is running:
+echo CoachMate AI is running (Main DB: Supabase PostgreSQL):
 echo   Frontend: http://localhost:3000
 echo   Backend:  http://localhost:8000/docs
 echo.

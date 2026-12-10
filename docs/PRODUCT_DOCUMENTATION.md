@@ -29,8 +29,8 @@ Double-click or run from PowerShell/CMD:
 ```
 What `start_coachmate.bat` automates:
 1. Checks `backend\venv` and `frontend\node_modules`.
-2. Tests connectivity to `DATABASE_URL` in `backend\.env`; if the remote PostgreSQL/Supabase instance is unreachable, automatically switches to local SQLite (`sqlite:///./sql_app.db`).
-3. Initializes database tables via SQLAlchemy and seeds starter puzzles (`backend\scripts\seed_puzzles.py`).
+2. Verifies live connectivity to the **Supabase PostgreSQL** database configured in `backend\.env` (no SQLite fallback).
+3. Runs `alembic upgrade head` against Supabase and seeds starter puzzles (`backend\scripts\seed_puzzles.py`).
 4. Launches FastAPI (`http://localhost:8000`) and Next.js (`http://localhost:3000`) in separate titled windows and opens `http://localhost:3000`.
 
 ### Option B: Manual Terminal Commands (Two Terminals)
@@ -38,9 +38,7 @@ What `start_coachmate.bat` automates:
 **Terminal 1 — FastAPI Backend:**
 ```powershell
 cd c:\Users\himes\Desktop\chess\backend
-# Optional if remote Postgres is unreachable:
-$env:DATABASE_URL="sqlite:///./sql_app.db"
-.\venv\Scripts\python.exe -c "from app.core.database import Base, engine; import app.models; Base.metadata.create_all(bind=engine)"
+.\venv\Scripts\python.exe -m alembic upgrade head
 .\venv\Scripts\python.exe scripts\seed_puzzles.py
 .\venv\Scripts\uvicorn.exe app.main:app --host 0.0.0.0 --port 8000 --reload
 ```

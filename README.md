@@ -46,7 +46,7 @@ flowchart LR
 
 - **Frontend**: Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS v4, NextAuth v5, Prisma, `react-chessboard`, `chess.js`, Chart.js (`react-chartjs-2`), Framer Motion, Lucide Icons
 - **Backend**: FastAPI, Python 3.10+, SQLAlchemy 2, Alembic, `python-chess`, Stockfish UCI, Scikit-Learn, OpenCV (`opencv-python-headless`), NumPy, HTTPX
-- **Database & Infra**: Supabase (PostgreSQL), SQLite local fallback (`start_coachmate.bat`), Redis, Docker Compose
+- **Database & Infra**: Supabase (PostgreSQL), Redis, Docker Compose
 
 ---
 
