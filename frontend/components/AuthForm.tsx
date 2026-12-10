@@ -64,8 +64,7 @@ export function AuthForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: registerEmail.trim(),
-          username: registerName.trim().toLowerCase().replace(/\s+/g, "_") || registerEmail.split("@")[0],
+          email: registerEmail.trim().toLowerCase(),
           display_name: registerName.trim(),
           password: registerPassword,
           role: "player",

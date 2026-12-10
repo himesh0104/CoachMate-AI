@@ -29,20 +29,37 @@ def test_register_and_login_user():
         client = TestClient(app)
         reg_res = client.post(
             "/api/auth/register",
-            json={"email": "fresh_test@example.com", "username": "fresh_testuser", "password": "password123"},
+            json={
+                "email": "Fresh.Test@Example.COM",
+                "display_name": "Fresh Test User",
+                "password": "password123",
+            },
         )
         assert reg_res.status_code == 200
         reg_data = reg_res.json()
-        assert reg_data["email"] == "fresh_test@example.com"
+        assert reg_data["email"] == "fresh.test@example.com"
         assert "id" in reg_data
 
+        # 1. Login via OAuth2 form using lowercase email
         login_res = client.post(
             "/api/auth/login",
-            data={"username": "fresh_testuser", "password": "password123"},
+            data={"username": "fresh.test@example.com", "password": "password123"},
         )
         assert login_res.status_code == 200
-        login_data = login_res.json()
-        assert "access_token" in login_data
-        assert login_data["token_type"] == "bearer"
+        assert "access_token" in login_res.json()
+
+        # 2. Login via JSON using mixed-case email
+        json_email = client.post(
+            "/api/auth/login-json",
+            json={"username": "FRESH.TEST@EXAMPLE.COM", "password": "password123"},
+        )
+        assert json_email.status_code == 200
+
+        # 3. Login via JSON using display_name (case-insensitive)
+        json_name = client.post(
+            "/api/auth/login-json",
+            json={"username": "fresh test user", "password": "password123"},
+        )
+        assert json_name.status_code == 200
     finally:
         app.dependency_overrides.clear()
