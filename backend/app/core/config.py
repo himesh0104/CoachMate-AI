@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     AI_MODEL: Optional[str] = None
     OLLAMA_BASE_URL: Optional[str] = None
 
+    # Optional Supabase REST / Auth metadata
+    SUPABASE_URL: Optional[str] = None
+    SUPABASE_PUBLISHABLE_KEY: Optional[str] = None
+    SUPABASE_SECRET_KEY: Optional[str] = None
+    SUPABASE_JWKS_URL: Optional[str] = None
+
     # Optional ONNX / YOLOv8 local chess vision model weights
     CHESS_VISION_MODEL_PATH: Optional[str] = None
 

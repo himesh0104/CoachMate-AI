@@ -1,7 +1,7 @@
 """CoachMate v2 schema extensions
 
 Revision ID: 9c4a1e2b7d10
-Revises: 8e38fee86c83
+Revises: 5cc426baa1a4
 Create Date: 2026-12-09 19:20:00.000000
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = "9c4a1e2b7d10"
-down_revision: Union[str, Sequence[str], None] = "8e38fee86c83"
+down_revision: Union[str, Sequence[str], None] = "5cc426baa1a4"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -90,7 +90,7 @@ def upgrade() -> None:
         sa.Column("hint_level", sa.Integer(), nullable=True, server_default="0"),
         sa.Column("status", sa.String(), nullable=True, server_default="active"),
         sa.Column("shadow_replay_unlocked", sa.Boolean(), nullable=True, server_default=sa.false()),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("(CURRENT_TIMESTAMP)"), nullable=True),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=True),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
         sa.ForeignKeyConstraint(["user_id"], ["User.id"]),
         sa.ForeignKeyConstraint(["game_id"], ["Game.id"]),
@@ -111,7 +111,7 @@ def upgrade() -> None:
         sa.Column("refutation_pv", sa.JSON(), nullable=True),
         sa.Column("board_annotations", sa.JSON(), nullable=True),
         sa.Column("provider", sa.String(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("(CURRENT_TIMESTAMP)"), nullable=True),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=True),
         sa.ForeignKeyConstraint(["session_id"], ["socratic_sessions.id"]),
         sa.PrimaryKeyConstraint("id"),
     )
