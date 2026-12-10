@@ -12,6 +12,8 @@ import {
   User,
   LogOut,
   Swords,
+  Bot,
+  BookOpen,
   X
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
@@ -26,9 +28,11 @@ export default function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean, setIs
 
   const navItems = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+    { name: 'Play', href: '/play', icon: Play },
     { name: 'Analyze', href: '/analyze', icon: Activity },
     { name: 'Puzzles', href: '/puzzles', icon: Puzzle },
-    { name: 'AI Coach', href: '/coach-ai', icon: User },
+    { name: 'AI Coach', href: '/coach-ai', icon: Bot },
+    { name: 'Learning', href: '/learning', icon: BookOpen },
     { name: 'Coach Tools', href: '/coach', icon: Users },
     { name: 'Profile', href: '/profile', icon: User },
   ];

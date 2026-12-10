@@ -14,7 +14,7 @@ export function TopNav({ toggleSidebar }: { toggleSidebar: () => void }) {
       </div>
       <div className="flex items-center space-x-4">
         <div className="hidden sm:flex items-center justify-center bg-muted/50 rounded-full px-4 py-1.5 border hover:bg-muted cursor-pointer" onClick={() => {
-          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }));
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, metaKey: true }));
         }}>
           <CommandMenu />
         </div>

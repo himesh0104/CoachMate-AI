@@ -52,25 +52,33 @@ function PuzzlesInner() {
 
   const [shadow, setShadow] = useState<ShadowState | null>(null);
   const [shadowLoading, setShadowLoading] = useState(false);
+  const [boardResetKey, setBoardResetKey] = useState(0);
+  const [error, setError] = useState('');
+  const [revealedLine, setRevealedLine] = useState('');
 
   const loadCurriculum = useCallback(async () => {
     setLoading(true);
     setSolved(null);
     setMoveIndex(0);
+    setRevealedLine('');
+    setError('');
     try {
       const res = await fetch('/api/backend/api/puzzles/curriculum', { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        const p: PuzzleData = data.next_puzzle;
-        setPuzzle(p);
-        setPlayerRating(data.stats?.puzzle_rating ?? 1200);
-        setWeakestAxis(data.stats?.weakest_axis ?? 'tactical_vision');
-        if (p?.fen) {
-          setGame(new Chess(p.fen));
-        }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Could not load puzzle curriculum');
       }
-    } catch (e) {
-      console.error(e);
+      const data = await res.json();
+      const p: PuzzleData = data.next_puzzle;
+      setPuzzle(p);
+      setPlayerRating(data.stats?.puzzle_rating ?? 1200);
+      setWeakestAxis(data.stats?.weakest_axis ?? 'tactical_vision');
+      if (p?.fen) {
+        setGame(new Chess(p.fen));
+        setBoardResetKey((k) => k + 1);
+      }
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to load puzzles');
     } finally {
       setLoading(false);
     }
@@ -78,6 +86,7 @@ function PuzzlesInner() {
 
   const startShadowReplay = useCallback(async () => {
     setShadowLoading(true);
+    setError('');
     try {
       const res = await fetch('/api/backend/api/puzzles/shadow-replay/start', {
         method: 'POST',
@@ -88,24 +97,27 @@ function PuzzlesInner() {
           ply: plyParam ? Number(plyParam) : undefined,
         }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        setShadow({
-          fen: data.fen,
-          orientation: data.orientation || 'white',
-          played_san: data.played_san,
-          best_move_san: data.best_move_san,
-          motifs: data.motifs || [],
-          plies_completed: 0,
-          max_plies: data.max_plies || 3,
-          completed: false,
-          feedback: data.played_san
-            ? `In your game you played ${data.played_san}. Replay this critical moment cleanly against Stockfish!`
-            : 'Play the strongest continuation for 3 moves against Stockfish.',
-        });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || 'Could not start Shadow Replay');
       }
-    } catch (e) {
-      console.error(e);
+      const data = await res.json();
+      setShadow({
+        fen: data.fen,
+        orientation: data.orientation || 'white',
+        played_san: data.played_san,
+        best_move_san: data.best_move_san,
+        motifs: data.motifs || [],
+        plies_completed: 0,
+        max_plies: data.max_plies || 3,
+        completed: false,
+        feedback: data.played_san
+          ? `In your game you played ${data.played_san}. Replay this critical moment cleanly against Stockfish!`
+          : 'Play the strongest continuation for 3 moves against Stockfish.',
+      });
+      setBoardResetKey((k) => k + 1);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to start Shadow Replay');
     } finally {
       setShadowLoading(false);
     }
@@ -151,7 +163,11 @@ function PuzzlesInner() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ uci, move_index: moveIndex }),
     })
-      .then((r) => r.json())
+      .then(async (r) => {
+        const res = await r.json();
+        if (!r.ok) throw new Error(res.detail || 'Move validation failed');
+        return res;
+      })
       .then((res) => {
         if (res.correct) {
           setGame(copy);
@@ -174,7 +190,12 @@ function PuzzlesInner() {
           setSolved(false);
           submitAttempt(false);
           setGame(new Chess(game.fen()));
+          setBoardResetKey((k) => k + 1);
         }
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Move validation error');
+        setBoardResetKey((k) => k + 1);
       });
 
     return true;
@@ -186,6 +207,7 @@ function PuzzlesInner() {
     const uci = `${source}${target}${isPromo ? 'q' : ''}`;
 
     setShadowLoading(true);
+    setError('');
     fetch('/api/backend/api/puzzles/shadow-replay/step', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -196,7 +218,11 @@ function PuzzlesInner() {
         max_plies: shadow.max_plies,
       }),
     })
-      .then((r) => r.json())
+      .then(async (r) => {
+        const res = await r.json();
+        if (!r.ok) throw new Error(res.detail || 'Shadow Replay move failed');
+        return res;
+      })
       .then((res) => {
         setShadow((prev) =>
           prev
@@ -209,17 +235,47 @@ function PuzzlesInner() {
               }
             : prev
         );
+        if (!res.accepted) {
+          setBoardResetKey((k) => k + 1);
+        }
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Shadow Replay move failed');
+        setBoardResetKey((k) => k + 1);
       })
       .finally(() => setShadowLoading(false));
 
     return true;
   };
 
+  const handleRevealSolution = () => {
+    if (!puzzle || solved !== null) return;
+    setSolved(false);
+    submitAttempt(false);
+    const solution = puzzle.moves || [];
+    setRevealedLine(solution.join(' '));
+    const nextMove = solution[moveIndex];
+    if (nextMove && nextMove.length >= 4) {
+      try {
+        const preview = new Chess(game.fen());
+        preview.move({
+          from: nextMove.slice(0, 2),
+          to: nextMove.slice(2, 4),
+          promotion: nextMove.slice(4) || 'q',
+        });
+        setGame(preview);
+        setBoardResetKey((k) => k + 1);
+      } catch {
+        // Ignore invalid preview
+      }
+    }
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="flex h-[calc(100vh-theme(spacing.20))] max-h-screen flex-col lg:flex-row gap-4 p-4 lg:p-6 overflow-hidden"
+      className="flex min-h-[calc(100vh-theme(spacing.20))] lg:h-[calc(100vh-theme(spacing.20))] flex-col lg:flex-row gap-4 p-4 lg:p-6 lg:overflow-hidden"
     >
       <div className="flex-1 flex flex-col gap-4 max-w-2xl">
         <div className="flex flex-wrap justify-between items-center gap-3 px-2">
@@ -262,6 +318,7 @@ function PuzzlesInner() {
                   orientation={game.turn() === 'b' ? 'black' : 'white'}
                   onMove={handleCurriculumMove}
                   readonly={solved !== null}
+                  resetKey={boardResetKey}
                 />
               </div>
             )
@@ -274,6 +331,7 @@ function PuzzlesInner() {
                 orientation={shadow?.orientation || 'white'}
                 onMove={handleShadowMove}
                 readonly={Boolean(shadow?.completed)}
+                resetKey={boardResetKey}
               />
             </div>
           )}
@@ -281,6 +339,11 @@ function PuzzlesInner() {
       </div>
 
       <div className="w-full lg:w-96 shrink-0 flex flex-col gap-4">
+        {error && (
+          <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs font-medium">
+            {error}
+          </div>
+        )}
         {mode === 'curriculum' ? (
           <Card>
             <CardHeader>
@@ -308,13 +371,15 @@ function PuzzlesInner() {
                   <motion.div key="f" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center text-destructive">
                     <XCircle className="w-10 h-10 mx-auto mb-2" />
                     <h3 className="font-bold">Incorrect</h3>
-                    <p className="text-xs mt-1 text-muted-foreground">Scheduled for rapid SM-2 review.</p>
+                    <p className="text-xs mt-1 text-muted-foreground">
+                      {revealedLine ? `Solution: ${revealedLine}` : 'Scheduled for rapid SM-2 review.'}
+                    </p>
                   </motion.div>
                 )}
               </AnimatePresence>
             </CardContent>
             <CardFooter className="flex gap-2">
-              <Button variant="outline" className="flex-1" onClick={() => setSolved(false)} disabled={solved !== null}>
+              <Button variant="outline" className="flex-1" onClick={handleRevealSolution} disabled={solved !== null || !puzzle}>
                 Reveal
               </Button>
               <Button className="flex-1" onClick={loadCurriculum}>

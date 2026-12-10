@@ -10,7 +10,8 @@ import {
   Tooltip,
   Filler,
   Legend,
-  RadialLinearScale
+  RadialLinearScale,
+  type ChartData,
 } from 'chart.js';
 import { Line, Radar } from 'react-chartjs-2';
 
@@ -26,7 +27,7 @@ ChartJS.register(
   RadialLinearScale
 );
 
-export function RatingChart({ data }: { data: any }) {
+export function RatingChart({ data }: { data: ChartData<'line'> }) {
   const options = {
     responsive: true,
     maintainAspectRatio: false,
@@ -49,7 +50,7 @@ export function RatingChart({ data }: { data: any }) {
   return <Line options={options} data={data} />;
 }
 
-export function WeaknessRadar({ data }: { data: any }) {
+export function WeaknessRadar({ data }: { data: ChartData<'radar'> }) {
   const options = {
     responsive: true,
     maintainAspectRatio: false,

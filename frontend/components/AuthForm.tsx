@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useRouter } from "next/navigation"
 import { signIn } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -9,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 
 export function AuthForm() {
+  const router = useRouter()
   const [isLoading, setIsLoading] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [success, setSuccess] = React.useState<string | null>(null)
@@ -22,8 +24,6 @@ export function AuthForm() {
   const [registerEmail, setRegisterEmail] = React.useState("")
   const [registerPassword, setRegisterPassword] = React.useState("")
 
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
-
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
@@ -31,26 +31,6 @@ export function AuthForm() {
     setIsLoading(true)
 
     try {
-      // 1. Authenticate with FastAPI Backend to get JWT access token
-      const res = await fetch(`${apiUrl}/api/auth/login-json`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: loginEmail.trim(),
-          password: loginPassword,
-        }),
-      })
-
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.detail || "Invalid email/username or password")
-      }
-
-      if (data.access_token) {
-        localStorage.setItem("token", data.access_token)
-      }
-
-      // 2. Establish NextAuth session for SSR / middleware
       const nextAuthRes = await signIn("credentials", {
         email: loginEmail.trim(),
         password: loginPassword,
@@ -58,14 +38,16 @@ export function AuthForm() {
       })
 
       if (nextAuthRes?.error) {
-        throw new Error("Failed to create session. Please verify your credentials.")
+        throw new Error("Invalid email/username or password.")
       }
 
+      localStorage.removeItem("token")
       setSuccess("Login successful! Redirecting to dashboard...")
-      window.location.href = "/dashboard"
-    } catch (err: any) {
+      router.push("/dashboard")
+      router.refresh()
+    } catch (err: unknown) {
       console.error("Login error:", err)
-      setError(err.message || "An unexpected error occurred during login.")
+      setError(err instanceof Error ? err.message : "An unexpected error occurred during login.")
     } finally {
       setIsLoading(false)
     }
@@ -78,8 +60,7 @@ export function AuthForm() {
     setIsLoading(true)
 
     try {
-      // 1. Register with FastAPI Backend
-      const res = await fetch(`${apiUrl}/api/auth/register`, {
+      const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -98,24 +79,6 @@ export function AuthForm() {
 
       setSuccess("Account created successfully! Signing in...")
 
-      // 2. Obtain JWT access token from FastAPI backend
-      const loginRes = await fetch(`${apiUrl}/api/auth/login-json`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: registerEmail.trim(),
-          password: registerPassword,
-        }),
-      })
-
-      if (loginRes.ok) {
-        const loginData = await loginRes.json()
-        if (loginData.access_token) {
-          localStorage.setItem("token", loginData.access_token)
-        }
-      }
-
-      // 3. Establish NextAuth session
       const nextAuthRes = await signIn("credentials", {
         email: registerEmail.trim(),
         password: registerPassword,
@@ -123,13 +86,15 @@ export function AuthForm() {
       })
 
       if (nextAuthRes?.error) {
-        console.warn("NextAuth session warning:", nextAuthRes.error)
+        throw new Error("Account created, but auto sign-in failed. Please log in.")
       }
 
-      window.location.href = "/dashboard"
-    } catch (err: any) {
+      localStorage.removeItem("token")
+      router.push("/dashboard")
+      router.refresh()
+    } catch (err: unknown) {
       console.error("Registration error:", err)
-      setError(err.message || "An unexpected error occurred during registration.")
+      setError(err instanceof Error ? err.message : "An unexpected error occurred during registration.")
     } finally {
       setIsLoading(false)
     }
@@ -265,24 +230,6 @@ export function AuthForm() {
           </Card>
         </TabsContent>
       </Tabs>
-      <div className="relative">
-        <div className="absolute inset-0 flex items-center">
-          <span className="w-full border-t" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-background px-2 text-muted-foreground">
-            Or continue with
-          </span>
-        </div>
-      </div>
-      <Button variant="outline" type="button" disabled={isLoading} onClick={() => signIn('google')}>
-        {isLoading ? (
-           <span className="mr-2 animate-spin">⚪</span>
-        ) : (
-          <span className="mr-2">G</span>
-        )}{" "}
-        Google
-      </Button>
     </div>
   )
 }

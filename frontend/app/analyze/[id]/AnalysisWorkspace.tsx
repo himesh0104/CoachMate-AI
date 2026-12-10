@@ -165,6 +165,18 @@ export default function AnalysisWorkspace({ gameId, initialPgn }: { gameId: stri
   const totalPlies = moves.length > 0 ? moves.length : fallbackMoves.length;
   const activeMove = currentPly > 0 && moves[currentPly - 1] ? moves[currentPly - 1] : null;
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'ArrowLeft') setCurrentPly((p) => Math.max(0, p - 1));
+      else if (e.key === 'ArrowRight') setCurrentPly((p) => Math.min(totalPlies, p + 1));
+      else if (e.key === 'Home') setCurrentPly(0);
+      else if (e.key === 'End') setCurrentPly(totalPlies);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [totalPlies]);
+
   const displayFen = useMemo(() => {
     if (currentPly === 0) return 'start';
     if (activeMove) return activeMove.fen_after;
@@ -260,7 +272,7 @@ export default function AnalysisWorkspace({ gameId, initialPgn }: { gameId: stri
 
       {/* Right: Live Status, Move Details, Socratic & Shadow Replay Triggers */}
       <div className="flex-1 flex flex-col gap-4 min-h-0">
-        {status !== 'completed' && (
+        {status !== 'completed' && status !== 'failed' && (
           <Card className="p-4 border-indigo-500/30 bg-indigo-500/5 shrink-0">
             <div className="flex items-center justify-between text-sm font-medium mb-2">
               <span className="flex items-center gap-2">
@@ -270,6 +282,12 @@ export default function AnalysisWorkspace({ gameId, initialPgn }: { gameId: stri
               <span className="font-mono">{progress}%</span>
             </div>
             <Progress value={progress} className="h-2" />
+          </Card>
+        )}
+
+        {status === 'failed' && (
+          <Card className="p-4 border-destructive/30 bg-destructive/10 shrink-0 text-sm text-destructive font-medium">
+            Stockfish analysis failed for this game. Verify the PGN contains valid legal moves.
           </Card>
         )}
 

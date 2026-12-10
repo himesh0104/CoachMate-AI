@@ -50,7 +50,7 @@ export default function AuthPage() {
         <div className="relative z-10 mx-auto max-w-lg space-y-6 text-center">
           <div className="transition-opacity duration-1000 ease-in-out">
             <h2 className="text-3xl font-serif italic mb-4 leading-relaxed text-foreground">
-              "{QUOTES[quoteIndex].text}"
+              &ldquo;{QUOTES[quoteIndex].text}&rdquo;
             </h2>
             <p className="text-lg font-medium text-primary">
               — {QUOTES[quoteIndex].author}

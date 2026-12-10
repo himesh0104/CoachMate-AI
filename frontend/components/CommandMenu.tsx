@@ -6,7 +6,6 @@ import {
   Calculator,
   Calendar,
   CreditCard,
-  Settings,
   Smile,
   User,
   LayoutDashboard,
@@ -69,7 +68,19 @@ export function CommandMenu() {
             </CommandItem>
             <CommandItem onSelect={() => runCommand(() => router.push('/puzzles'))}>
               <Puzzle className="mr-2 h-4 w-4" />
-              <span>Puzzles</span>
+              <span>Puzzles &amp; Shadow Replay</span>
+            </CommandItem>
+            <CommandItem onSelect={() => runCommand(() => router.push('/coach-ai'))}>
+              <Smile className="mr-2 h-4 w-4" />
+              <span>Socratic AI Coach</span>
+            </CommandItem>
+            <CommandItem onSelect={() => runCommand(() => router.push('/play'))}>
+              <Calculator className="mr-2 h-4 w-4" />
+              <span>Play vs Stockfish / Live</span>
+            </CommandItem>
+            <CommandItem onSelect={() => runCommand(() => router.push('/learning'))}>
+              <Calendar className="mr-2 h-4 w-4" />
+              <span>Learning Center</span>
             </CommandItem>
           </CommandGroup>
           <CommandSeparator />

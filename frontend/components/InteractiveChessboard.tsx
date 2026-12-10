@@ -18,6 +18,7 @@ interface InteractiveChessboardProps {
   orientation?: 'white' | 'black';
   arrows?: BoardArrow[];
   highlights?: string[];
+  resetKey?: number;
 }
 
 export default function InteractiveChessboard({
@@ -28,12 +29,16 @@ export default function InteractiveChessboard({
   orientation = 'white',
   arrows = [],
   highlights = [],
+  resetKey = 0,
 }: InteractiveChessboardProps) {
-  const [moveOverride, setMoveOverride] = useState<{ baseFen: string; fen: string } | null>(null);
+  const [moveOverride, setMoveOverride] = useState<{ baseFen: string; resetKey: number; fen: string } | null>(null);
   const [selectedState, setSelectedState] = useState<{ fen: string; square: string } | null>(null);
   const selectedSquare = selectedState?.fen === initialFen ? selectedState.square : null;
 
-  const activeFen = moveOverride?.baseFen === initialFen ? moveOverride.fen : initialFen;
+  const activeFen =
+    moveOverride?.baseFen === initialFen && moveOverride?.resetKey === resetKey
+      ? moveOverride.fen
+      : initialFen;
   const game = useMemo(() => {
     try {
       return activeFen === 'start' || activeFen === '' ? new Chess() : new Chess(activeFen);
@@ -90,7 +95,7 @@ export default function InteractiveChessboard({
         if (result === false) return false;
       }
 
-      setMoveOverride({ baseFen: initialFen, fen: probe.fen() });
+      setMoveOverride({ baseFen: initialFen, resetKey, fen: probe.fen() });
       setSelectedState(null);
       return true;
     } catch {

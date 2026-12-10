@@ -54,6 +54,7 @@ export default function SocraticBoardCoach() {
 
   const [session, setSession] = useState<SocraticSessionData | null>(null);
   const [boardFen, setBoardFen] = useState<string>('start');
+  const [boardResetKey, setBoardResetKey] = useState<number>(0);
   const [arrows, setArrows] = useState<BoardArrow[]>([]);
   const [highlights, setHighlights] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -128,7 +129,10 @@ export default function SocraticBoardCoach() {
         applySessionState(data.session);
         // Reset board back to puzzle/question FEN after slight delay if wrong so student can try again
         if (!data.evaluation?.is_accepted) {
-          setTimeout(() => setBoardFen(data.session.fen), 750);
+          setTimeout(() => {
+            setBoardFen(data.session.fen);
+            setBoardResetKey((k) => k + 1);
+          }, 750);
         }
       })
       .catch((err) => setError(err?.message || 'Failed to evaluate move'))
@@ -164,7 +168,7 @@ export default function SocraticBoardCoach() {
   const turnColor = boardFen.split(' ')[1] === 'b' ? 'black' : 'white';
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6 max-w-7xl mx-auto p-4 sm:p-8 h-[calc(100vh-theme(spacing.20))]">
+    <div className="flex flex-col lg:flex-row gap-6 max-w-7xl mx-auto p-4 sm:p-8 min-h-[calc(100vh-theme(spacing.20))] lg:h-[calc(100vh-theme(spacing.20))]">
       {/* Left: Interactive Board-in-Loop */}
       <div className="lg:w-[520px] shrink-0 flex flex-col gap-4">
         <Card className="border shadow-sm">
@@ -200,6 +204,7 @@ export default function SocraticBoardCoach() {
                 orientation={turnColor}
                 arrows={arrows}
                 highlights={highlights}
+                resetKey={boardResetKey}
                 onMove={handleCandidateMove}
               />
             )}

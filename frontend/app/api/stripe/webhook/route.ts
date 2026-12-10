@@ -3,9 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import Stripe from "stripe";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "dummy_key_for_build", {
-  apiVersion: "2026-08-26.dahlia" as any,
-});
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "dummy_key_for_build");
 
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
@@ -22,12 +20,18 @@ export async function POST(req: Request) {
       signature,
       webhookSecret as string
     );
-  } catch (error: any) {
-    console.error("[WEBHOOK_ERROR]", error.message);
-    return new NextResponse(`Webhook Error: ${error.message}`, { status: 400 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Unknown webhook error";
+    console.error("[WEBHOOK_ERROR]", message);
+    return new NextResponse(`Webhook Error: ${message}`, { status: 400 });
   }
 
   const session = event.data.object as Stripe.Checkout.Session;
+
+  const getPeriodEnd = (sub: Stripe.Subscription) => {
+    const periodEnd = (sub as unknown as { current_period_end?: number }).current_period_end;
+    return periodEnd ? new Date(periodEnd * 1000) : new Date();
+  };
 
   if (event.type === "checkout.session.completed") {
     const subscription = await stripe.subscriptions.retrieve(
@@ -46,14 +50,14 @@ export async function POST(req: Request) {
         stripeCustomerId: subscription.customer as string,
         plan: "pro", // Determine based on price/product ID in a real app
         status: subscription.status,
-        currentPeriodEnd: new Date((subscription as any).current_period_end * 1000),
+        currentPeriodEnd: getPeriodEnd(subscription),
       },
       update: {
         stripeSubscriptionId: subscription.id,
         stripeCustomerId: subscription.customer as string,
         plan: "pro",
         status: subscription.status,
-        currentPeriodEnd: new Date((subscription as any).current_period_end * 1000),
+        currentPeriodEnd: getPeriodEnd(subscription),
       },
     });
   }
@@ -70,7 +74,7 @@ export async function POST(req: Request) {
       data: {
         plan: "pro",
         status: subscription.status,
-        currentPeriodEnd: new Date((subscription as any).current_period_end * 1000),
+        currentPeriodEnd: getPeriodEnd(subscription),
       },
     });
   }

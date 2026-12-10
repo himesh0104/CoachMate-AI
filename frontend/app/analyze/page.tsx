@@ -10,6 +10,16 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 
+const SAMPLE_PGN = `[Event "CoachMate Sample Game"]
+[Site "ChessNova Arena"]
+[White "Student"]
+[Black "Opponent"]
+[Result "0-1"]
+[ECO "C50"]
+[Opening "Italian Game"]
+
+1. e4 {[%clk 0:05:00]} e5 {[%clk 0:05:00]} 2. Nf3 {[%clk 0:04:55]} Nc6 {[%clk 0:04:54]} 3. Bc4 {[%clk 0:04:48]} Bc5 {[%clk 0:04:46]} 4. O-O {[%clk 0:04:40]} Nf6 {[%clk 0:04:38]} 5. d3 {[%clk 0:04:30]} d6 {[%clk 0:04:28]} 6. Bg5 {[%clk 0:04:15]} h6 {[%clk 0:04:10]} 7. Bh4 {[%clk 0:03:55]} g5 {[%clk 0:03:50]} 8. Nxg5 {[%clk 0:01:20]} hxg5 {[%clk 0:03:40]} 9. Bxg5 {[%clk 0:01:10]} Rg8 {[%clk 0:03:25]} 10. Bh4 {[%clk 0:00:55]} Bh3 {[%clk 0:03:15]} 11. g3 {[%clk 0:00:45]} Bxf1 {[%clk 0:03:05]} 0-1`;
+
 export default function AnalyzePage() {
   const [pgn, setPgn] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,6 +32,7 @@ export default function AnalyzePage() {
   const [importingChesscom, setImportingChesscom] = useState(false);
 
   const [syncMessage, setSyncMessage] = useState('');
+  const [syncedGameId, setSyncedGameId] = useState<string | null>(null);
   const router = useRouter();
 
   const handleAnalyze = async (e: React.FormEvent) => {
@@ -51,6 +62,7 @@ export default function AnalyzePage() {
     setImportingLichess(true);
     setError('');
     setSyncMessage('');
+    setSyncedGameId(null);
     try {
       const res = await fetch('/api/backend/api/chess/import_lichess', {
         method: 'POST',
@@ -60,8 +72,11 @@ export default function AnalyzePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Lichess sync failed');
       setSyncMessage(data.message);
+      const targetId = data.game_ids?.[0] || data.existing_game_ids?.[0] || null;
       if (data.game_ids?.length > 0) {
         router.push(`/analyze/${data.game_ids[0]}`);
+      } else if (targetId) {
+        setSyncedGameId(targetId);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Lichess sync failed');
@@ -75,6 +90,7 @@ export default function AnalyzePage() {
     setImportingChesscom(true);
     setError('');
     setSyncMessage('');
+    setSyncedGameId(null);
     try {
       const res = await fetch('/api/backend/api/chess/import_chesscom', {
         method: 'POST',
@@ -84,8 +100,11 @@ export default function AnalyzePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Chess.com sync failed');
       setSyncMessage(data.message);
+      const targetId = data.game_ids?.[0] || data.existing_game_ids?.[0] || null;
       if (data.game_ids?.length > 0) {
         router.push(`/analyze/${data.game_ids[0]}`);
+      } else if (targetId) {
+        setSyncedGameId(targetId);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Chess.com sync failed');
@@ -109,8 +128,13 @@ export default function AnalyzePage() {
       </div>
 
       {syncMessage && (
-        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-sm font-medium">
-          {syncMessage}
+        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-sm font-medium flex flex-wrap items-center justify-between gap-2">
+          <span>{syncMessage}</span>
+          {syncedGameId && (
+            <Button size="sm" variant="outline" onClick={() => router.push(`/analyze/${syncedGameId}`)}>
+              Open Latest Synced Game
+            </Button>
+          )}
         </div>
       )}
 
@@ -123,9 +147,20 @@ export default function AnalyzePage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         <Card>
           <form onSubmit={handleAnalyze}>
-            <CardHeader>
-              <CardTitle>Paste PGN</CardTitle>
-              <CardDescription>Supports [%clk] timestamps for time-pressure &amp; Tilt analysis.</CardDescription>
+            <CardHeader className="flex flex-row items-start justify-between gap-2">
+              <div>
+                <CardTitle>Paste PGN</CardTitle>
+                <CardDescription>Supports [%clk] timestamps for time-pressure &amp; Tilt analysis.</CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-xs shrink-0"
+                onClick={() => setPgn(SAMPLE_PGN)}
+              >
+                Load Sample PGN
+              </Button>
             </CardHeader>
             <CardContent className="space-y-4">
               <Textarea

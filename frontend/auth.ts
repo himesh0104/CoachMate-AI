@@ -4,6 +4,9 @@ import CredentialsProvider from "next-auth/providers/credentials";
 const BACKEND_URL = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  pages: {
+    signIn: "/",
+  },
   session: { strategy: "jwt" },
   providers: [
     CredentialsProvider({

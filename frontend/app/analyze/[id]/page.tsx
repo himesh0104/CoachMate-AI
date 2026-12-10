@@ -38,7 +38,7 @@ export default async function AnalyzeGamePage({ params }: { params: Promise<{ id
   const game = await res.json();
 
   return (
-    <div className="flex h-[calc(100vh-theme(spacing.20))] max-h-screen flex-col overflow-hidden">
+    <div className="flex min-h-[calc(100vh-theme(spacing.20))] lg:h-[calc(100vh-theme(spacing.20))] flex-col lg:overflow-hidden">
       <AnalysisWorkspace gameId={game.id} initialPgn={game.pgn || ''} />
     </div>
   );
